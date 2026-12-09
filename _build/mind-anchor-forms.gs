@@ -7,6 +7,7 @@
  *   Newsletter sign-up       /Newsletters/                     Newsletter subscribers    No                     Welcome
  *   Weekly Workbook          /Forms/T[xx]/E[yy]/workbook/      Workbook submissions      Yes                    A copy of their answers, only if they asked for a reply
  *   Self-check totals        homepage                          Self-check totals         No                     None (anonymous: no name, no email)
+ *   Newsletter issue         sent by you each Monday (menu: Mind Anchor > Send a newsletter issue…), see sendIssue below
  *
  * The same code is pasted into both Apps Script projects, so the Inquiry sheet and the Workbook sheet stay separate
  * (Workbooks are never routed into commercial review: Part II, Article 14.3; Part IV, Article 30.4):
@@ -108,7 +109,55 @@ function selfcheck(p) {
 }
 
 /* Run once from the editor to grant permission for the sheet and for email. Sends nothing. */
-function authorise() { SpreadsheetApp.getActiveSpreadsheet(); MailApp.getRemainingDailyQuota(); }
+function authorise() { SpreadsheetApp.getActiveSpreadsheet(); MailApp.getRemainingDailyQuota(); UrlFetchApp.getRequest(SITE); }
+
+/* ---------------------------------------------------------------- Sending the newsletter (project A only)
+ * Each Monday, after the issue is live: in the Apps Script editor choose sendIssue_ask, press Run, type the issue number.
+ * It fetches the email from mindanchors.com/Newsletters/email/IssueNN.html (and its .txt plain-text part) and sends it,
+ * as the email body, to everyone in "Newsletter subscribers" whose Status is Subscribed. Each send is logged in
+ * "Issue sends"; running it again for the same issue skips anyone already sent, so a run stopped by the daily limit
+ * can simply be repeated the next day. To unsubscribe someone, change their Status to Unsubscribed.
+ * sendIssueTest(NN) sends the same email only to Mind Anchor, to check it first.
+ */
+function sendIssue_ask() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('Send Anchored Intelligence', 'Issue number to send to all subscribers:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const res = sendIssue(Number(r.getResponseText()));
+  ui.alert(res);
+}
+function sendIssueTest(n) { const m = issueMail(n); MailApp.sendEmail({ to: OWNER, subject: '[Test] ' + m.subject, htmlBody: m.html, body: m.text, name: FROM_NAME, replyTo: REPLY_TO }); }
+function issueMail(n) {
+  const id = 'Issue' + String(n).padStart(2, '0');
+  const get = ext => { const r = UrlFetchApp.fetch(SITE + '/Newsletters/email/' + id + ext, { muteHttpExceptions: true }); if (r.getResponseCode() !== 200) throw new Error(id + ext + ' is not on the site yet'); return r.getContentText('UTF-8'); };
+  const html = get('.html'), text = get('.txt');
+  const title = (html.match(/<title>([^<]*)<\/title>/) || [, 'Anchored Intelligence'])[1].replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"');
+  return { id: id, html: html, text: text, subject: 'Anchored Intelligence · Issue ' + String(n).padStart(2, '0') + ' · ' + title };
+}
+function sendIssue(n) {
+  if (!(n > 0)) return 'No issue number given.';
+  const m = issueMail(n);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const subs = ss.getSheetByName(TABS.newsletter[0]);
+  if (!subs || subs.getLastRow() < 2) return 'No subscribers yet.';
+  const log = ss.getSheetByName('Issue sends') || ss.insertSheet('Issue sends');
+  if (log.getLastRow() === 0) log.appendRow(['Sent', 'Issue', 'Email']);
+  const done = new Set(log.getLastRow() > 1 ? log.getRange(2, 2, log.getLastRow() - 1, 2).getValues().filter(r => r[0] === m.id).map(r => String(r[1]).toLowerCase()) : []);
+  const rows = subs.getRange(2, 1, subs.getLastRow() - 1, 5).getValues();
+  const seen = new Set(); let sent = 0, left = 0;
+  for (const [, , email, , status] of rows) {
+    const to = String(email).trim().toLowerCase();
+    if (!to || status !== 'Subscribed' || seen.has(to) || done.has(to)) continue;
+    seen.add(to);
+    if (MailApp.getRemainingDailyQuota() < 1) { left++; continue; }
+    try {
+      MailApp.sendEmail({ to: to, subject: m.subject, htmlBody: m.html, body: m.text, name: FROM_NAME, replyTo: REPLY_TO });
+      log.appendRow([new Date(), m.id, to]); sent++;
+    } catch (err) { console.error(to + ': ' + err); left++; }
+  }
+  return m.id + ': sent to ' + sent + (left ? '. ' + left + ' not sent (daily limit or error): run it again tomorrow.' : '. Done.');
+}
+function onOpen() { SpreadsheetApp.getUi().createMenu('Mind Anchor').addItem('Send a newsletter issue…', 'sendIssue_ask').addToUi(); }
 
 /* helpers */
 function row(kind, values) {
