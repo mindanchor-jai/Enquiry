@@ -243,7 +243,7 @@ var PATHS={
   $("#end").classList.remove("hide");$("#end-n").textContent="4 · Sending";
   restore();bind();
  }
- document.querySelectorAll('input[name=track]').forEach(function(r){r.addEventListener("change",function(){save();renderPath(r.value)})});
+ document.querySelectorAll('input[name=track]').forEach(function(r){r.addEventListener("change",function(){if(r.checked){renderPath(r.value);save()}})});
 
  function all(){return [].slice.call(document.querySelectorAll("#f .fld"))}
  function input(f){return f.querySelector("input:not([type=radio]),select,textarea")}
@@ -253,8 +253,8 @@ var PATHS={
   return input(f).value.trim();
  }
  var t;function save(){clearTimeout(t);t=setTimeout(function(){var o={};all().forEach(function(f){var id=f.dataset.id;if(/^consent|newsletter/.test(id))return;o[id]=value(f)});store.set(o);$("#draft").textContent="Draft saved on this device"},400)}
- function restore(){var o=store.get();all().forEach(function(f){var v=o[f.dataset.id];if(v==null||v==="")return;
-  if(f.dataset.t==="r"){var r=f.querySelector('input[value="'+v+'"]');if(r)r.checked=true}else if(f.dataset.t!=="c"&&input(f)&&!input(f).value)input(f).value=v})}
+ function restore(first){var o=store.get();all().forEach(function(f){var v=o[f.dataset.id];if(v==null||v==="")return;
+  if(f.dataset.t==="r"){if(first){var r=f.querySelector('input[value="'+v+'"]');if(r)r.checked=true}}else if(f.dataset.t!=="c"&&input(f)&&!input(f).value)input(f).value=v})}
  function bind(){all().forEach(function(f){var i=input(f)||f.querySelector("input");if(i&&!i._b){i._b=1;i.addEventListener("input",save);i.addEventListener("change",save)}})}
 
  var RE=/^[A-Za-z0-9._%+'-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}$/;
@@ -302,7 +302,7 @@ var PATHS={
 
  function doors(){var h=location.hash==="#contact";document.querySelectorAll(".door").forEach(function(d){d.setAttribute("aria-current",(d.getAttribute("href")==="#contact")===h)})}
  addEventListener("hashchange",doors);doors();
- restore();var tr=document.querySelector('input[name=track]:checked');if(tr)renderPath(tr.value);bind();
+ restore(true);var tr=document.querySelector('input[name=track]:checked');if(tr)renderPath(tr.value);bind();
 })();
 </script>
 </body>
