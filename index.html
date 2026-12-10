@@ -116,7 +116,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--deep);bo
     <p style="margin:6px 0 0">The free knowledge and Contact stay open at all times. Please come back later; this page will say when places open again.</p>
   </div>
 
-  <form id="f" novalidate>
+  <form id="f" novalidate><div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="urgent"><b>If you are in crisis or anyone is at risk of harm,</b> please do not use this form. Contact local emergency services now (112 in India) or a crisis line such as Tele-MANAS, 14416. Mind Anchor is not a crisis or clinical service.</div>
 
     <section class="formsec">
@@ -175,7 +175,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--deep);bo
   <span class="eyebrow">Contact</span>
   <h2>A question, a partnership, or anything else</h2>
   <p>For anything that is not a request for help with your own situation. Messages here are never routed into paid work. If it is a partnership or collaboration, say what you propose, why Mind Anchor, and what each side would bring.</p>
-  <form id="cf" novalidate>
+  <form id="cf" novalidate><div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
     <div class="two">
       <div class="fld" data-id="c_name" data-req><label class="q" for="c_name">Your name</label><input type="text" id="c_name" autocomplete="name"><div class="err"></div></div>
       <div class="fld" data-id="c_email" data-req data-t="e"><label class="q" for="c_email">Email</label><input type="email" id="c_email" autocomplete="email"><div class="err"></div></div>
@@ -194,7 +194,6 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--deep);bo
 <script src="/assets/ma.js"></script>
 <script>
 /* ---- Settings: change these, not the code below ---- */
-var ENDPOINT="https://script.google.com/macros/s/AKfycbzbGem3J5BbxzbPm-cLs2S9vge5LxAuFVyuUSPBI-sACwjfBnxMHgV3F0ocl2udeWdpyA/exec"; // Apps Script web app (code: _build/mind-anchor-forms.gs)
 var PLACES_OPEN=true;                     // false: no places for new paid work (Part IV, Article 32.6)
 var REPLY_TIME="within five working days"; // shown wherever the page promises a reply
 
@@ -267,11 +266,22 @@ var PATHS={
   if(f.dataset.t==="e2"&&pair&&v.toLowerCase()!==pair.toLowerCase())return bad("The two email addresses do not match.");
   return true;
  }
- async function send(payload,btn,label){
+ /* Answers go to Google Forms owned by Mind Anchor (responses in a Google Sheet; Google emails Jai on each one).
+    Never edit those forms: each question's entry number below is fixed. Guide: "Website forms and newsletter: set-up guide". */
+ var GF={
+  inquiry:{url:"https://docs.google.com/forms/d/e/1FAIpQLSeflJEc9bbzrh3bBmEijoTH5lssgNX3JmpLF22NTZBJqPXX7w/formResponse",
+   f:{track:1284734484,name:601162399,email:669135570,country:117147874,organisation:828027739,answers:2011942101,consent_read:264463074,consent_anonymised:875839792,newsletter:1023115311,sent_at:1497677623}},
+  contact:{url:"https://docs.google.com/forms/d/e/1FAIpQLSfjpam4GuZRmNg8oM-1mIlU11JBaAwyJ4EfVXJ7DbW2Bakc4g/formResponse",
+   f:{about:1807230835,name:921408364,email:240702047,message:842978451,consent_read:1128878234,sent_at:1750715399}}};
+ function bot(form){var h=form.querySelector('[name=website]');return h&&h.value!==""}
+ async function send(kind,data,btn,label){
   btn.disabled=true;btn.textContent="Sending…";
-  try{await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload)});return true}
+  var g=GF[kind],body=new URLSearchParams();
+  Object.keys(g.f).forEach(function(k){if(data[k]!=null)body.append("entry."+g.f[k],String(data[k]))});
+  try{await fetch(g.url,{method:"POST",mode:"no-cors",body:body});return true}
   catch(x){btn.disabled=false;btn.textContent=label;return false}
  }
+ function stamp(){return new Date().toLocaleString("en-GB",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST"}
 
  $("#f").addEventListener("submit",async function(ev){
   ev.preventDefault();var bad=null,email=$("#email").value.trim();
@@ -280,11 +290,12 @@ var PATHS={
   $("#msg").textContent="";
   var track=value($('[data-id=track]')),answers={};
   PATHS[track].qs.forEach(function(q){answers[q.l]=$("#"+q.id).value.trim()});
-  var payload={type:"Strategic Inquiry",track:track,name:$("#name").value.trim(),email:email,country:$("#country").value.trim(),
-   organisation:track==="Personal"?"":$("#o_org").value.trim(),answers:answers,consent_read:"Yes",
-   consent_anonymised:$("#consent_anon").checked?"Yes":"No",newsletter:$("#newsletter").checked?"Yes":"No",sent_at:new Date().toISOString(),page:"Enquiry v2"};
+  var text=Object.keys(answers).map(function(q){return q+"\n"+(answers[q]||"(left blank)")}).join("\n\n");
+  var data={track:track,name:$("#name").value.trim(),email:email,country:$("#country").value.trim(),
+   organisation:track==="Personal"?"":$("#o_org").value.trim(),answers:text,consent_read:"Yes",
+   consent_anonymised:$("#consent_anon").checked?"Yes":"No",newsletter:$("#newsletter").checked?"Yes":"No",sent_at:stamp()};
   var btn=$('#f button[type=submit]');
-  if(!(await send(payload,btn,"Send my Inquiry"))){$("#msg").textContent="It could not be sent. Please check your connection and try again; your answers are still here.";return}
+  if(!bot($("#f"))&&!(await send("inquiry",data,btn,"Send my Inquiry"))){$("#msg").textContent="It could not be sent. Please check your connection and try again; your answers are still here.";return}
   store.clear();$("#f").classList.add("hide");$("#after-email").textContent=email;var a=$("#after");a.classList.remove("hide");a.focus();a.scrollIntoView({behavior:"smooth",block:"start"});
  });
  $("#clear").addEventListener("click",function(){store.clear();$("#f").reset();renderPath("");$("#draft").textContent=""});
@@ -294,9 +305,9 @@ var PATHS={
   [].forEach.call(document.querySelectorAll("#cf .fld"),function(f){if(!check(f)&&!bad)bad=f});
   if(bad){$("#cmsg").textContent="Please look at the highlighted fields.";return}
   $("#cmsg").textContent="";
-  var payload={type:"Contact",name:$("#c_name").value.trim(),email:$("#c_email").value.trim(),about:$("#c_about").value,message:$("#c_msg").value.trim(),consent_read:"Yes",sent_at:new Date().toISOString(),page:"Enquiry v2"};
+  var data={name:$("#c_name").value.trim(),email:$("#c_email").value.trim(),about:$("#c_about").value,message:$("#c_msg").value.trim(),consent_read:"Yes",sent_at:stamp()};
   var btn=$('#cf button[type=submit]');
-  if(!(await send(payload,btn,"Send message"))){$("#cmsg").textContent="It could not be sent. Please try again.";return}
+  if(!bot($("#cf"))&&!(await send("contact",data,btn,"Send message"))){$("#cmsg").textContent="It could not be sent. Please try again.";return}
   $("#cf").classList.add("hide");var a=$("#cafter");a.classList.remove("hide");a.focus();
  });
 
