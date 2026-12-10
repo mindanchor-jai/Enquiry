@@ -296,8 +296,8 @@ var PATHS={
    organisation:track==="Personal"?"":$("#o_org").value.trim(),answers:text,consent_read:"Yes",
    consent_anonymised:$("#consent_anon").checked?"Yes":"No",newsletter:$("#newsletter").checked?"Yes":"No",sent_at:stamp()};
   var btn=$('#f button[type=submit]');
-  if(data.newsletter==="Yes"&&!bot($("#f"))&&window.MA_subscribe){try{MA_subscribe(email,data.name)}catch(x){}}
   if(!bot($("#f"))&&!(await send("inquiry",data,btn,"Send my Inquiry"))){$("#msg").textContent="It could not be sent. Please check your connection and try again; your answers are still here.";return}
+  if(data.newsletter==="Yes"&&!bot($("#f"))&&window.MA_subscribe){MA_subscribe(email,data.name).catch(function(){})}
   store.clear();$("#f").classList.add("hide");$("#after-email").textContent=email;var a=$("#after");a.classList.remove("hide");a.focus();a.scrollIntoView({behavior:"smooth",block:"start"});
  });
  $("#clear").addEventListener("click",function(){store.clear();$("#f").reset();renderPath("");$("#draft").textContent=""});
