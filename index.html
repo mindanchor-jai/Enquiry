@@ -192,6 +192,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--deep);bo
 
 <div id="ma-footer"></div>
 <script src="/assets/ma.js"></script>
+<script src="/assets/ma-subscribe.js"></script>
 <script>
 /* ---- Settings: change these, not the code below ---- */
 var PLACES_OPEN=true;                     // false: no places for new paid work (Part IV, Article 32.6)
@@ -295,6 +296,7 @@ var PATHS={
    organisation:track==="Personal"?"":$("#o_org").value.trim(),answers:text,consent_read:"Yes",
    consent_anonymised:$("#consent_anon").checked?"Yes":"No",newsletter:$("#newsletter").checked?"Yes":"No",sent_at:stamp()};
   var btn=$('#f button[type=submit]');
+  if(data.newsletter==="Yes"&&!bot($("#f"))&&window.MA_subscribe){try{MA_subscribe(email,data.name)}catch(x){}}
   if(!bot($("#f"))&&!(await send("inquiry",data,btn,"Send my Inquiry"))){$("#msg").textContent="It could not be sent. Please check your connection and try again; your answers are still here.";return}
   store.clear();$("#f").classList.add("hide");$("#after-email").textContent=email;var a=$("#after");a.classList.remove("hide");a.focus();a.scrollIntoView({behavior:"smooth",block:"start"});
  });
